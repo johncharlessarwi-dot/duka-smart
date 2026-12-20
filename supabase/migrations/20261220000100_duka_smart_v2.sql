@@ -296,6 +296,24 @@ create policy expenses_read_owner on public.expenses for select to authenticated
 create policy voids_read_owner on public.sale_voids for select to authenticated using(shop_id=private.current_shop_id() and private.current_user_role()='owner');
 create policy audit_read_owner on public.audit_logs for select to authenticated using(shop_id=private.current_shop_id() and private.current_user_role()='owner');
 
+-- Defense-in-depth identity checks. These policies do not grant table INSERT;
+-- ledger writes remain RPC-only, but any future grant must still satisfy them.
+create policy sales_insert_identity on public.sales for insert to authenticated
+ with check(shop_id=private.current_shop_id() and cashier_id=(select auth.uid()));
+create policy sale_items_insert_identity on public.sale_items for insert to authenticated
+ with check(shop_id=private.current_shop_id() and exists(
+  select 1 from public.sales s where s.id=sale_id and s.shop_id=shop_id and s.cashier_id=(select auth.uid())
+ ));
+create policy payments_insert_identity on public.payments for insert to authenticated
+ with check(shop_id=private.current_shop_id() and user_id=(select auth.uid()));
+create policy stock_insert_identity on public.stock_movements for insert to authenticated
+ with check(shop_id=private.current_shop_id() and user_id=(select auth.uid()));
+create policy expenses_insert_owner_identity on public.expenses for insert to authenticated
+ with check(shop_id=private.current_shop_id() and user_id=(select auth.uid()) and private.current_user_role()='owner');
+create policy audit_insert_identity on public.audit_logs for insert to authenticated
+ with check(shop_id=private.current_shop_id() and user_id=(select auth.uid()));
+
+
 revoke all on all tables in schema public from anon,authenticated;
 grant select on public.shops to authenticated;
 grant select(user_id,shop_id,role,full_name,phone,is_active,created_at,updated_at,deleted_at) on public.users to authenticated;
