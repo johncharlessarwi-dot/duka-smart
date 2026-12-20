@@ -154,6 +154,7 @@ begin
  if v_user is null then raise exception 'Authentication required' using errcode='28000'; end if;
  if length(trim(coalesce(p_shop_name,''))) not between 2 and 120 then raise exception 'Shop name must be 2-120 characters'; end if;
  if length(trim(coalesce(p_full_name,''))) not between 2 and 120 then raise exception 'Owner name must be 2-120 characters'; end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('dukas:bootstrap:'||v_user::text,0));
  if exists(select 1 from public.users where user_id=v_user and deleted_at is null) then
   select shop_id into v_shop from public.users where user_id=v_user and deleted_at is null; return v_shop;
  end if;
