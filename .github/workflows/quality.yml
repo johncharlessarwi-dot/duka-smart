@@ -49,6 +49,7 @@ jobs:
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261220000100_duka_smart_v2.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261220000200_harden_create_sale_validation.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261220000300_occurred_at_credit_and_pin_security.sql
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
