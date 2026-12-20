@@ -13,10 +13,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
       - name: Install
         run: npm install
       - name: Setup Supabase CLI
+        id: supabase_cli
         uses: supabase/setup-cli@v1
         with:
           version: latest
@@ -37,5 +37,5 @@ jobs:
       - name: Next build
         run: npm run build
       - name: Stop local Supabase
-        if: always()
+        if: always() && steps.supabase_cli.outcome == 'success'
         run: supabase stop --no-backup
