@@ -22,10 +22,10 @@ jobs:
           version: latest
       - name: Start fresh local Supabase
         run: supabase start
-      - name: Migration lint
-        run: supabase db lint --local
       - name: Migration apply
         run: supabase db reset --local
+      - name: Migration lint
+        run: supabase db lint --local
       - name: Typecheck
         run: npm run typecheck
       - name: Lint
