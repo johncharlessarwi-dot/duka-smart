@@ -2,6 +2,7 @@
 
 import { type FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { ArrowRight, CheckCircle2, LoaderCircle, LockKeyhole, Smartphone } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { normalizeTanzaniaPhone } from '@/lib/auth/phone';
@@ -65,7 +66,7 @@ export default function LoginPage() {
   }
 
   return <main className="min-h-screen px-5 py-10 sm:grid sm:place-items-center"><div className="mx-auto w-full max-w-md">
-    <a href="/" className="inline-flex items-center gap-3"><span className="grid size-12 place-items-center rounded-xl bg-emerald-700 text-xl font-black text-white">D</span><span><strong className="block text-lg">DukaSmart</strong><small className="text-slate-500">Biashara yako, kwa urahisi</small></span></a>
+    <Link href="/" className="inline-flex items-center gap-3"><span className="grid size-12 place-items-center rounded-xl bg-emerald-700 text-xl font-black text-white">D</span><span><strong className="block text-lg">DukaSmart</strong><small className="text-slate-500">Biashara yako, kwa urahisi</small></span></Link>
     <section className="mt-9 rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-900/5 sm:p-8">
       <div className="mb-6 grid size-12 place-items-center rounded-2xl bg-emerald-50 text-emerald-700">{step==='phone'?<Smartphone/>:<LockKeyhole/>}</div>
       <p className="text-sm font-bold text-emerald-700">{step==='phone'?'KARIBU DUKASMART':step==='otp'?'THIBITISHA NAMBA':'SANIDI DUKA'}</p>
