@@ -302,7 +302,7 @@ create policy sales_insert_identity on public.sales for insert to authenticated
  with check(shop_id=private.current_shop_id() and cashier_id=(select auth.uid()));
 create policy sale_items_insert_identity on public.sale_items for insert to authenticated
  with check(shop_id=private.current_shop_id() and exists(
-  select 1 from public.sales s where s.id=sale_id and s.shop_id=shop_id and s.cashier_id=(select auth.uid())
+  select 1 from public.sales s where s.id=sale_items.sale_id and s.shop_id=sale_items.shop_id and s.cashier_id=(select auth.uid())
  ));
 create policy payments_insert_identity on public.payments for insert to authenticated
  with check(shop_id=private.current_shop_id() and user_id=(select auth.uid()));
