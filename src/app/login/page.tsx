@@ -7,13 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { normalizeTanzaniaPhone } from '@/lib/auth/phone';
 
 type Step = 'phone' | 'otp' | 'profile';
-function normalizeTzPhone(value: string) {
-  const digits = value.replace(/[^\d+]/g, '');
-  if (/^0[67]\d{8}$/.test(digits)) return `+255${digits.slice(1)}`;
-  if (/^255[67]\d{8}$/.test(digits)) return `+${digits}`;
-  if (/^\+255[67]\d{8}$/.test(digits)) return digits;
-  return null;
-}
+function normalizeTzPhone(value: string) { return normalizeTanzaniaPhone(value); }
 
 export default function LoginPage() {
   const router = useRouter();
