@@ -52,7 +52,7 @@ begin
  end loop;
  if exists(
   select 1 from jsonb_array_elements(p_items) as e(value)
-  group by e.value->>'product_id' having count(*)>1
+  group by (e.value->>'product_id')::uuid having count(*)>1
  ) then raise exception 'Duplicate product lines'; end if;
 
  perform 1
