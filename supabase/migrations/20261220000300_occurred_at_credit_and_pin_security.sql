@@ -35,7 +35,7 @@ revoke all on public.user_pin_credentials from public, anon, authenticated;
 -- It remains untrusted: never use it for authorization, ordering of writes or audit chronology.
 create or replace function private.validate_occurred_at(p_value timestamptz)
 returns timestamptz
-language plpgsql stable set search_path='' as $
+language plpgsql stable set search_path='' as $$
 begin
   if p_value is null then return pg_catalog.now(); end if;
   if p_value < pg_catalog.now() - interval '90 days'
