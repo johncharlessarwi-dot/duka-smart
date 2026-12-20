@@ -4,6 +4,7 @@ import { type FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, CheckCircle2, LoaderCircle, LockKeyhole, Smartphone } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { normalizeTanzaniaPhone } from '@/lib/auth/phone';
 
 type Step = 'phone' | 'otp' | 'profile';
 function normalizeTzPhone(value: string) {
