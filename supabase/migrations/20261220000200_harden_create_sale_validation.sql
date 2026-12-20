@@ -94,6 +94,19 @@ begin
  if v_total>v_paid and p_customer_id is null then
   raise exception 'Customer required for credit balance';
  end if;
+ if v_total>v_paid and exists(
+  select 1 from public.customers c
+  where c.id=p_customer_id and c.shop_id=v_shop
+    and c.credit_limit is not null
+    and (select coalesce(sum(d.original_amount - coalesce((
+      select sum(dp.amount) from public.payments dp
+      where dp.shop_id=d.shop_id and dp.debt_id=d.id and dp.deleted_at is null
+    ),0)),0) from public.debts d
+      where d.shop_id=v_shop and d.customer_id=p_customer_id and d.deleted_at is null)
+      + (v_total-v_paid) > c.credit_limit
+ ) then
+  raise exception 'Customer credit limit exceeded';
+ end if;
 
  insert into public.sales(id,shop_id,cashier_id,customer_id,client_id,subtotal,discount,total)
  values(v_sale,v_shop,v_user,p_customer_id,p_client_id,v_subtotal,coalesce(p_discount,0),v_total);
