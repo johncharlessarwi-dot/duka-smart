@@ -43,8 +43,15 @@ export default function LoginPage() {
     if (!/^\d{6}$/.test(otp)) { setError('OTP lazima iwe na tarakimu 6.'); return; }
     setBusy(true);
     try {
-      const {error:authError} = await createClient().auth.verifyOtp({phone,token:otp,type:'sms'});
+      const supabase = createClient();
+      const {data,error:authError} = await supabase.auth.verifyOtp({phone,token:otp,type:'sms'});
       if (authError) throw authError;
+      const userId = data.user?.id;
+      if (userId) {
+        const {data:membership,error:membershipError} = await supabase.from('users').select('user_id').eq('user_id',userId).maybeSingle();
+        if (membershipError) throw membershipError;
+        if (membership) { router.replace('/dashboard'); router.refresh(); return; }
+      }
       setStep('profile'); setNotice('Namba imethibitishwa. Kamilisha taarifa za duka lako.');
     } catch(e) { setError(e instanceof Error ? e.message : 'OTP si sahihi au muda wake umeisha.'); }
     finally { setBusy(false); }
