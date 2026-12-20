@@ -453,17 +453,30 @@ grant execute on function public.record_debt_payment(uuid,uuid,public.payment_me
 
 -- Owners can read purchase costs through a narrowly scoped RPC; cashiers cannot.
 create or replace function private.owner_product_costs()
-returns table(product_id uuid,buy_price numeric,unit_cost numeric)
-language sql stable security definer set search_path='' as $$
- select p.id,p.buy_price,coalesce(sum(si.unit_cost*si.quantity),0)
- from public.products p left join public.sale_items si on si.product_id=p.id and si.shop_id=p.shop_id
- where p.shop_id=private.current_shop_id() and private.current_user_role()='owner'
- group by p.id,p.buy_price;
-$$;
+returns table(product_id uuid,buy_price numeric)
+language sql stable security definer set search_path='' as $
+ select p.id,p.buy_price from public.products p
+ where p.shop_id=private.current_shop_id() and p.deleted_at is null and private.current_user_role()='owner';
+$;
 revoke all on function private.owner_product_costs() from public,anon;
 grant execute on function private.owner_product_costs() to authenticated;
 create or replace function public.owner_product_costs()
-returns table(product_id uuid,buy_price numeric,unit_cost numeric)
-language sql security invoker set search_path='' as $$ select * from private.owner_product_costs(); $$;
+returns table(product_id uuid,buy_price numeric)
+language sql security invoker set search_path='' as $ select * from private.owner_product_costs(); $;
 revoke all on function public.owner_product_costs() from public,anon;
 grant execute on function public.owner_product_costs() to authenticated;
+
+create or replace function private.owner_sale_item_costs()
+returns table(sale_item_id uuid,sale_id uuid,unit_cost numeric,quantity numeric,line_cost numeric)
+language sql stable security definer set search_path='' as $
+ select i.id,i.sale_id,i.unit_cost,i.quantity,(i.unit_cost*i.quantity)
+ from public.sale_items i
+ where i.shop_id=private.current_shop_id() and private.current_user_role()='owner';
+$;
+revoke all on function private.owner_sale_item_costs() from public,anon;
+grant execute on function private.owner_sale_item_costs() to authenticated;
+create or replace function public.owner_sale_item_costs()
+returns table(sale_item_id uuid,sale_id uuid,unit_cost numeric,quantity numeric,line_cost numeric)
+language sql security invoker set search_path='' as $ select * from private.owner_sale_item_costs(); $;
+revoke all on function public.owner_sale_item_costs() from public,anon;
+grant execute on function public.owner_sale_item_costs() to authenticated;
