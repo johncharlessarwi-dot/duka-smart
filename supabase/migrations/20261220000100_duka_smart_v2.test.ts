@@ -68,6 +68,20 @@ describe('DukaSmart Database v2 migration contract', () => {
     expect(hardening).toContain('valid positive quantity');
   });
 
+  it('keeps PIN hashes isolated and adds validated event-time and credit-limit columns', () => {
+    const hardening = readFileSync(
+      new URL('./20261220000300_occurred_at_credit_and_pin_security.sql', import.meta.url),
+      'utf8',
+    );
+    expect(hardening).toContain('create table public.user_pin_credentials');
+    expect(hardening).toContain('revoke all on public.user_pin_credentials from public, anon, authenticated');
+    expect(hardening).toContain('add column occurred_at timestamptz not null');
+    expect(hardening).toContain('add column credit_limit numeric(14,2)');
+    expect(hardening).toContain('private.validate_occurred_at');
+    expect(hardening).toContain("interval '90 days'");
+    expect(hardening).toContain("interval '10 minutes'");
+  });
+
   it('uses the Tanzania business timezone and TZS as the default currency', () => {
     expect(migration).toContain("default 'Africa/Dar_es_Salaam'");
     expect(migration).toContain("default 'TZS'");
