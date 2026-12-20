@@ -68,6 +68,7 @@ create table public.debts (
  sale_id uuid not null unique, customer_id uuid not null, original_amount numeric(14,2) not null check(original_amount>0),
  due_date date, note text,
  created_at timestamptz not null default now(), updated_at timestamptz not null default now(), deleted_at timestamptz,
+ unique(shop_id,id),
  foreign key(shop_id,sale_id) references public.sales(shop_id,id),
  foreign key(shop_id,customer_id) references public.customers(shop_id,id)
 );
