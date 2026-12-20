@@ -56,7 +56,7 @@ describe('DukaSmart Database v2 migration contract', () => {
     expect(migration).toContain('create trigger');
   });
 
-  it('uses the Tanzania business timezone and TZS as the default currency', () => {
+  it('validates sale JSON shapes and identifiers before casts', () => {\n    const hardening = readFileSync(\n      new URL('./20261220000200_harden_create_sale_validation.sql', import.meta.url),\n      'utf8',\n    );\n    expect(hardening).toContain(\"jsonb_typeof(p_items) is distinct from 'array'\");\n    expect(hardening).toContain(\"jsonb_typeof(p_payments) is distinct from 'array'\");\n    expect(hardening).toContain('Duplicate payment client ids');\n    expect(hardening).toContain('valid product_id');\n    expect(hardening).toContain('valid positive quantity');\n  });\n\n  it('uses the Tanzania business timezone and TZS as the default currency', () => {
     expect(migration).toContain("default 'Africa/Dar_es_Salaam'");
     expect(migration).toContain("default 'TZS'");
   });
