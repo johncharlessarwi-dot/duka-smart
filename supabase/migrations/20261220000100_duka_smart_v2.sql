@@ -327,3 +327,143 @@ comment on column public.products.buy_price is 'Not granted to authenticated cli
 comment on column public.sale_items.unit_cost is 'Not granted to authenticated clients; expose only through a role-checked owner RPC.';
 comment on table public.payments is 'Split tender: one row per cash/mobile-money portion. Credit is represented by a debt, not a payment method.';
 comment on column public.products.stock_qty is 'May be negative so offline sales are accepted; sync reconciles server stock.';
+
+
+-- Owner-only product maintenance. No direct UPDATE/DELETE table grants are exposed.
+create or replace function private.update_product(
+ p_product_id uuid,p_name text,p_sku text,p_barcode text,p_buy_price numeric,
+ p_sell_price numeric,p_low_stock numeric,p_unit text,p_is_active boolean
+) returns void language plpgsql security definer set search_path='' as $$
+declare v_user uuid:=auth.uid(); v_shop uuid;
+begin
+ select shop_id into v_shop from public.users where user_id=v_user and role='owner' and is_active and deleted_at is null;
+ if v_shop is null then raise exception 'Owner permission required' using errcode='42501'; end if;
+ if length(trim(coalesce(p_name,''))) not between 1 and 160 or p_buy_price<0 or p_sell_price<0 or p_low_stock<0 or length(trim(coalesce(p_unit,'')))=0 then
+  raise exception 'Invalid product values';
+ end if;
+ update public.products set name=trim(p_name),sku=nullif(trim(coalesce(p_sku,'')),''),barcode=nullif(trim(coalesce(p_barcode,'')),''),
+  buy_price=p_buy_price,sell_price=p_sell_price,low_stock_threshold=p_low_stock,unit=trim(p_unit),is_active=p_is_active
+  where id=p_product_id and shop_id=v_shop and deleted_at is null;
+ if not found then raise exception 'Product not found'; end if;
+ insert into public.audit_logs(shop_id,user_id,action,entity_type,entity_id)
+  values(v_shop,v_user,'product.updated','product',p_product_id);
+end; $$;
+revoke all on function private.update_product(uuid,text,text,text,numeric,numeric,numeric,text,boolean) from public,anon;
+grant execute on function private.update_product(uuid,text,text,text,numeric,numeric,numeric,text,boolean) to authenticated;
+create or replace function public.update_product(p_product_id uuid,p_name text,p_sku text,p_barcode text,p_buy_price numeric,p_sell_price numeric,p_low_stock numeric,p_unit text,p_is_active boolean)
+returns void language sql security invoker set search_path='' as $$
+ select private.update_product(p_product_id,p_name,p_sku,p_barcode,p_buy_price,p_sell_price,p_low_stock,p_unit,p_is_active);
+$$;
+revoke all on function public.update_product(uuid,text,text,text,numeric,numeric,numeric,text,boolean) from public,anon;
+grant execute on function public.update_product(uuid,text,text,text,numeric,numeric,numeric,text,boolean) to authenticated;
+
+create or replace function private.soft_delete_product(p_product_id uuid,p_reason text)
+returns void language plpgsql security definer set search_path='' as $$
+declare v_user uuid:=auth.uid(); v_shop uuid;
+begin
+ select shop_id into v_shop from public.users where user_id=v_user and role='owner' and is_active and deleted_at is null;
+ if v_shop is null then raise exception 'Owner permission required' using errcode='42501'; end if;
+ if length(trim(coalesce(p_reason,'')))<3 then raise exception 'Deletion reason required'; end if;
+ update public.products set is_active=false,deleted_at=pg_catalog.now()
+  where id=p_product_id and shop_id=v_shop and deleted_at is null;
+ if not found then raise exception 'Product not found'; end if;
+ insert into public.audit_logs(shop_id,user_id,action,entity_type,entity_id,metadata)
+  values(v_shop,v_user,'product.soft_deleted','product',p_product_id,jsonb_build_object('reason',trim(p_reason)));
+end; $$;
+revoke all on function private.soft_delete_product(uuid,text) from public,anon;
+grant execute on function private.soft_delete_product(uuid,text) to authenticated;
+create or replace function public.soft_delete_product(p_product_id uuid,p_reason text)
+returns void language sql security invoker set search_path='' as $$ select private.soft_delete_product(p_product_id,p_reason); $$;
+revoke all on function public.soft_delete_product(uuid,text) from public,anon;
+grant execute on function public.soft_delete_product(uuid,text) to authenticated;
+
+create or replace function private.adjust_stock(p_product_id uuid,p_delta numeric,p_reason text)
+returns void language plpgsql security definer set search_path='' as $$
+declare v_user uuid:=auth.uid(); v_shop uuid;
+begin
+ select shop_id into v_shop from public.users where user_id=v_user and role='owner' and is_active and deleted_at is null;
+ if v_shop is null then raise exception 'Owner permission required' using errcode='42501'; end if;
+ if p_delta is null or p_delta=0 or length(trim(coalesce(p_reason,'')))<3 then raise exception 'Non-zero quantity and reason are required'; end if;
+ perform 1 from public.products where id=p_product_id and shop_id=v_shop and deleted_at is null for update;
+ if not found then raise exception 'Product not found'; end if;
+ update public.products set stock_qty=stock_qty+p_delta where id=p_product_id and shop_id=v_shop;
+ insert into public.stock_movements(shop_id,product_id,user_id,movement_type,quantity_delta,note)
+  values(v_shop,p_product_id,v_user,'adjustment',p_delta,trim(p_reason));
+ insert into public.audit_logs(shop_id,user_id,action,entity_type,entity_id,metadata)
+  values(v_shop,v_user,'stock.adjusted','product',p_product_id,jsonb_build_object('delta',p_delta,'reason',trim(p_reason)));
+end; $$;
+revoke all on function private.adjust_stock(uuid,numeric,text) from public,anon;
+grant execute on function private.adjust_stock(uuid,numeric,text) to authenticated;
+create or replace function public.adjust_stock(p_product_id uuid,p_delta numeric,p_reason text)
+returns void language sql security invoker set search_path='' as $$ select private.adjust_stock(p_product_id,p_delta,p_reason); $$;
+revoke all on function public.adjust_stock(uuid,numeric,text) from public,anon;
+grant execute on function public.adjust_stock(uuid,numeric,text) to authenticated;
+
+create or replace function private.create_expense(p_category text,p_amount numeric,p_note text default null)
+returns uuid language plpgsql security definer set search_path='' as $$
+declare v_user uuid:=auth.uid(); v_shop uuid; v_id uuid;
+begin
+ select shop_id into v_shop from public.users where user_id=v_user and role='owner' and is_active and deleted_at is null;
+ if v_shop is null then raise exception 'Owner permission required' using errcode='42501'; end if;
+ if length(trim(coalesce(p_category,''))) not between 1 and 80 or p_amount is null or p_amount<=0 then raise exception 'Invalid expense values'; end if;
+ insert into public.expenses(shop_id,user_id,category,amount,note)
+  values(v_shop,v_user,trim(p_category),p_amount,nullif(trim(coalesce(p_note,'')),'')) returning id into v_id;
+ insert into public.audit_logs(shop_id,user_id,action,entity_type,entity_id)
+  values(v_shop,v_user,'expense.created','expense',v_id);
+ return v_id;
+end; $$;
+revoke all on function private.create_expense(text,numeric,text) from public,anon;
+grant execute on function private.create_expense(text,numeric,text) to authenticated;
+create or replace function public.create_expense(p_category text,p_amount numeric,p_note text default null)
+returns uuid language sql security invoker set search_path='' as $$ select private.create_expense(p_category,p_amount,p_note); $$;
+revoke all on function public.create_expense(text,numeric,text) from public,anon;
+grant execute on function public.create_expense(text,numeric,text) to authenticated;
+
+-- Debt repayments are distinct from initial sale tender and cannot overpay a debt.
+create or replace function private.record_debt_payment(
+ p_debt_id uuid,p_client_id uuid,p_method public.payment_method,p_amount numeric,p_reference text default null
+) returns uuid language plpgsql security definer set search_path='' as $$
+declare v_user uuid:=auth.uid(); v_shop uuid; v_original numeric(14,2); v_paid numeric(14,2); v_id uuid;
+begin
+ select shop_id into v_shop from public.users where user_id=v_user and is_active and deleted_at is null;
+ if v_shop is null then raise exception 'Active shop membership required' using errcode='42501'; end if;
+ if p_client_id is null or p_amount is null or p_amount<=0 then raise exception 'Payment id and positive amount required'; end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_shop::text||':'||p_client_id::text,0));
+ select id into v_id from public.payments where shop_id=v_shop and client_id=p_client_id;
+ if v_id is not null then return v_id; end if;
+ select d.original_amount into v_original from public.debts d join public.sales s on s.id=d.sale_id and s.shop_id=d.shop_id
+  where d.id=p_debt_id and d.shop_id=v_shop and d.deleted_at is null and s.status='completed' for update of d;
+ if not found then raise exception 'Debt not found'; end if;
+ select coalesce(sum(amount),0) into v_paid from public.payments where shop_id=v_shop and debt_id=p_debt_id and deleted_at is null;
+ if p_amount>v_original-v_paid then raise exception 'Payment exceeds outstanding debt'; end if;
+ insert into public.payments(shop_id,debt_id,user_id,method,amount,reference,client_id)
+  values(v_shop,p_debt_id,v_user,p_method,p_amount,nullif(trim(coalesce(p_reference,'')),''),p_client_id) returning id into v_id;
+ insert into public.audit_logs(shop_id,user_id,action,entity_type,entity_id,metadata)
+  values(v_shop,v_user,'debt.payment_recorded','debt',p_debt_id,jsonb_build_object('amount',p_amount));
+ return v_id;
+end; $$;
+revoke all on function private.record_debt_payment(uuid,uuid,public.payment_method,numeric,text) from public,anon;
+grant execute on function private.record_debt_payment(uuid,uuid,public.payment_method,numeric,text) to authenticated;
+create or replace function public.record_debt_payment(p_debt_id uuid,p_client_id uuid,p_method public.payment_method,p_amount numeric,p_reference text default null)
+returns uuid language sql security invoker set search_path='' as $$
+ select private.record_debt_payment(p_debt_id,p_client_id,p_method,p_amount,p_reference);
+$$;
+revoke all on function public.record_debt_payment(uuid,uuid,public.payment_method,numeric,text) from public,anon;
+grant execute on function public.record_debt_payment(uuid,uuid,public.payment_method,numeric,text) to authenticated;
+
+-- Owners can read purchase costs through a narrowly scoped RPC; cashiers cannot.
+create or replace function private.owner_product_costs()
+returns table(product_id uuid,buy_price numeric,unit_cost numeric)
+language sql stable security definer set search_path='' as $$
+ select p.id,p.buy_price,coalesce(sum(si.unit_cost*si.quantity),0)
+ from public.products p left join public.sale_items si on si.product_id=p.id and si.shop_id=p.shop_id
+ where p.shop_id=private.current_shop_id() and private.current_user_role()='owner'
+ group by p.id,p.buy_price;
+$$;
+revoke all on function private.owner_product_costs() from public,anon;
+grant execute on function private.owner_product_costs() to authenticated;
+create or replace function public.owner_product_costs()
+returns table(product_id uuid,buy_price numeric,unit_cost numeric)
+language sql security invoker set search_path='' as $$ select * from private.owner_product_costs(); $$;
+revoke all on function public.owner_product_costs() from public,anon;
+grant execute on function public.owner_product_costs() to authenticated;
