@@ -1,0 +1,41 @@
+name: Quality
+on:
+  pull_request:
+  push:
+    branches: [main, 'feature/**']
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install
+        run: npm install
+      - name: Setup Supabase CLI
+        id: supabase_cli
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start fresh local Supabase
+        run: supabase start
+      - name: Migration apply
+        run: supabase db reset --local
+      - name: Migration lint
+        run: supabase db lint --local
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Vitest
+        run: npm test
+      - name: pgTAP
+        run: supabase test db
+      - name: Next build
+        run: npm run build
+      - name: Stop local Supabase
+        if: always() && steps.supabase_cli.outcome == 'success'
+        run: supabase stop --no-backup
