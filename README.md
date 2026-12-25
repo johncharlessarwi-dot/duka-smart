@@ -1,3 +1,5 @@
+<img align="right" width="120" alt="John Charles Sarwi" src="https://avatars.githubusercontent.com/u/263143496?v=4" />
+
 # DukaSmart
 
 Offline-first point-of-sale and shop management PWA for small businesses in Tanzania.
