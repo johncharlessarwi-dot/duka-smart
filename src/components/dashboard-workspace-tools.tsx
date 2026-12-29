@@ -19,7 +19,7 @@ export function DashboardWorkspaceTools({ query, setQuery }: { query: string; se
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem('duka-smart-setup-checklist');
-      if (saved) setDone(JSON.parse(saved) as string[]);
+      if (saved) { const parsed: unknown = JSON.parse(saved); if (Array.isArray(parsed) && parsed.every((item) => typeof item === 'string')) setDone(parsed); }
       setCompact(window.localStorage.getItem('duka-smart-compact') === 'true');
     } catch { /* Keep the workspace usable when storage is blocked. */ }
   }, []);
@@ -69,7 +69,7 @@ export function DashboardWorkspaceTools({ query, setQuery }: { query: string; se
       </div>
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuemin={0} aria-valuemax={tasks.length} aria-valuenow={done.length} aria-label="Setup progress"><div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: (done.length / tasks.length * 100) + '%' }}/></div>
       <p className="mt-2 text-xs text-slate-500">{done.length} kati ya {tasks.length} hatua zimekamilika</p>
-      {showChecklist && <ul className="mt-3 grid gap-2 sm:grid-cols-2">{tasks.map((task) => <li key={task}><label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg bg-slate-50 px-3 text-sm"><input type="checkbox" checked={done.includes(task)} onChange={() => toggleTask(task)} className="size-4 accent-emerald-700"/><span className={done.includes(task) ? 'text-slate-400 line-through' : 'text-slate-700'}>{task}</span></label></li>)}</ul>}
+      {showChecklist && <ul className={compact ? "mt-3 grid gap-1" : "mt-3 grid gap-2 sm:grid-cols-2"}>{tasks.map((task) => <li key={task}><label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg bg-slate-50 px-3 text-sm"><input type="checkbox" checked={done.includes(task)} onChange={() => toggleTask(task)} className="size-4 accent-emerald-700"/><span className={done.includes(task) ? 'text-slate-400 line-through' : 'text-slate-700'}>{task}</span></label></li>)}</ul>}
     </article>
     <article className="rounded-2xl border border-slate-200 bg-white p-5">
       <p className="text-xs font-black uppercase tracking-wider text-emerald-700">Njia za mkato</p><h2 className="mt-1 text-lg font-black">Zana za dashboard</h2>
