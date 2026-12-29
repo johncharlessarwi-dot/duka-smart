@@ -2,7 +2,8 @@
 import { useEffect,useMemo,useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Activity, BarChart3, Bell, Boxes, ClipboardList, CreditCard, Download, FileText, LayoutDashboard, LogOut, Package, Plus, Search, Settings, ShoppingCart, Users, Wifi, WifiOff } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';\nimport { DashboardWorkspaceTools } from '@/components/dashboard-workspace-tools';
+import { createClient } from '@/lib/supabase/client';
+import { DashboardWorkspaceTools } from '@/components/dashboard-workspace-tools';
 
 const modules = [
  {title:'Mauzo (POS)',detail:'Rekodi mauzo na toa risiti kwa mteja.',icon:ShoppingCart,tag:'Hatua inayofuata'},
