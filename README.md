@@ -37,3 +37,13 @@ A cashier must first complete an online OTP login on an enrolled device. Offline
 ## Scope boundary
 
 Stage A implements phone OTP, owner shop bootstrap and an authenticated landing route only. Products, POS, debts, reports, offline outbox and production deployment are not part of this stage.
+
+---
+
+## 🎉 Welcome 2027
+
+<p align="center">
+  <img src="https://cdn.pixabay.com/animation/2026/12/04/01/50/01-50-50-768_512.gif" alt="Animated Happy New Year 2027 celebration" width="280" />
+</p>
+
+<p align="center"><sub>2027 New Year animation by <a href="https://pixabay.com/gifs/new-year-happy-new-year-festivity-29499/">MissKaLem on Pixabay</a> · Pixabay Content License</sub></p>
